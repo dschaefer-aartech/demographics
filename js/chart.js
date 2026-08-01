@@ -261,18 +261,24 @@ function stepSimulation() {
     const agingRate = 0.2; 
     let newCohort = JSON.parse(JSON.stringify(cohortData));
 
-    // 1. Shift Cohorts Upward with Realistic Exponential Mortality
     const baselineLE = 78.5;
     const leRatio = lifeExpectancy / baselineLE;
 
     for (let i = cohortData.length - 1; i > 0; i--) {
-        // Progressive mortality factor: higher age index = steeper mortality
-        // Band index 0 = 0-4 years, Band index 20 = 100+ years
+        // Survival rate for aging into the next cohort
         let baseSurvival = Math.max(0.01, 1.0 - Math.pow(i / 20.5, 3.5)); 
-        let mortalityFactor = Math.min(0.999, Math.pow(baseSurvival, 1 / leRatio));
+        let survivalFactor = Math.min(0.999, Math.pow(baseSurvival, 1 / leRatio));
 
-        newCohort[i].male += (cohortData[i - 1].male * agingRate - cohortData[i].male * agingRate) * mortalityFactor;
-        newCohort[i].female += (cohortData[i - 1].female * agingRate - cohortData[i].female * agingRate) * mortalityFactor;
+        // 1. Inflow from younger cohort (subject to survival)
+        let inflowMale = cohortData[i - 1].male * agingRate * survivalFactor;
+        let inflowFemale = cohortData[i - 1].female * agingRate * survivalFactor;
+
+        // 2. Outflow aging out of current cohort
+        let outflowMale = cohortData[i].male * agingRate;
+        let outflowFemale = cohortData[i].female * agingRate;
+
+        newCohort[i].male += inflowMale - outflowMale;
+        newCohort[i].female += inflowFemale - outflowFemale;
     }
 
     // 2. Apply explicit mortality outflow to the 100+ band so it doesn't accumulate endlessly
